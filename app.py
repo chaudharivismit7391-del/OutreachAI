@@ -310,14 +310,13 @@ with st.expander("⚙️ One-time setup & Gmail connection", expanded=False):
 
     a, b = st.columns(2)
 
-    with a:
+        with a:
         if core.gmail_is_connected():
             st.success(f"Gmail connected: {core.setting('connected_gmail', '')}")
         else:
             st.info("Gmail is not connected in this browser session.")
 
-        if st.button("Connect Gmail", use_container_width=True):
-                   try:
+        try:
             auth_url = core.gmail_login_url()
 
             st.link_button(
