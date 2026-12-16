@@ -19,6 +19,19 @@ st.set_page_config(
     layout="centered"
 )
 
+# Handle Google's redirect back to this hosted Streamlit page.
+if "code" in st.query_params and "state" in st.query_params:
+    try:
+        connected_address = core.complete_gmail_login(
+            st.query_params["code"], st.query_params["state"]
+        )
+        st.query_params.clear()
+        st.success(f"Gmail connected: {connected_address}")
+        st.rerun()
+    except Exception as oauth_error:
+        st.query_params.clear()
+        st.error(f"Google Gmail login failed: {oauth_error}")
+
 
 # ==========================================
 # PREMIUM UI DESIGN
@@ -222,7 +235,7 @@ st.caption(
 
 with st.expander("⚙️ One-time setup & Gmail connection", expanded=False):
 
-    st.write("Your settings and credentials stay on this computer.")
+    st.write("Your OutreachAI settings are managed in your hosted workspace.")
 
     provider = st.selectbox(
         "AI provider",
@@ -298,37 +311,29 @@ with st.expander("⚙️ One-time setup & Gmail connection", expanded=False):
     a, b = st.columns(2)
 
     with a:
-
-        if (core.ROOT / "credentials.json").exists():
-            st.success("credentials.json found")
+        if core.gmail_is_connected():
+            st.success(f"Gmail connected: {core.setting('connected_gmail', '')}")
         else:
-            st.warning("credentials.json not found beside app.py")
+            st.info("Gmail is not connected in this browser session.")
 
-        if (core.ROOT / "token.json").exists():
-            st.success("Gmail token saved")
-        else:
-            st.info("Gmail not connected yet")
-
-        if st.button("Connect / verify Gmail", use_container_width=True):
-
+        if st.button("Connect Gmail", use_container_width=True):
             try:
-                address = core.gmail_profile()
-                core.save_setting("connected_gmail", address)
-                st.success(f"Connected Gmail: {address}")
-
+                auth_url = core.gmail_login_url()
+                components.html(
+                    f"<script>window.top.location.href = {json.dumps(auth_url)};</script>",
+                    height=0,
+                )
             except Exception as exc:
                 st.error(str(exc))
 
     with b:
-
         st.markdown("""
-        **Google setup**
+        **Google login**
 
-        1. Enable Gmail API.
-        2. Create OAuth Client ID → Desktop app.
-        3. Save the download as `credentials.json`.
-        4. Place it beside `app.py`.
-        5. Click **Connect / verify Gmail**.
+        1. Click **Connect Gmail**.
+        2. Choose your Testriq Google account.
+        3. Review and allow Gmail access.
+        4. Return to OutreachAI.
         """)
 
 
@@ -517,7 +522,7 @@ ai_ready = bool(
     else core.setting("openai_api_key")
 )
 
-gmail_ready = (core.ROOT / "token.json").exists()
+gmail_ready = core.gmail_is_connected()
 
 x1, x2, x3 = st.columns(3)
 
@@ -533,7 +538,7 @@ x2.metric(
 
 x3.metric(
     "Gmail",
-    "Token saved" if gmail_ready else "Connect once"
+    "Connected" if gmail_ready else "Not connected"
 )
 
 if not ai_ready:
