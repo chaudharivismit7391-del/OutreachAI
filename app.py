@@ -310,7 +310,7 @@ with st.expander("⚙️ One-time setup & Gmail connection", expanded=False):
 
     a, b = st.columns(2)
 
-        with a:
+   with a:
         if core.gmail_is_connected():
             st.success(f"Gmail connected: {core.setting('connected_gmail', '')}")
         else:
