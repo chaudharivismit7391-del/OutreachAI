@@ -1,3 +1,4 @@
+
 import json
 import re
 import uuid
@@ -310,7 +311,7 @@ with st.expander("⚙️ One-time setup & Gmail connection", expanded=False):
 
     a, b = st.columns(2)
 
-  with a:
+    with a:
         if core.gmail_is_connected():
             st.success(f"Gmail connected: {core.setting('connected_gmail', '')}")
         else:
@@ -318,15 +319,14 @@ with st.expander("⚙️ One-time setup & Gmail connection", expanded=False):
 
         try:
             auth_url = core.gmail_login_url()
-
             st.link_button(
                 "Reconnect Gmail" if core.gmail_is_connected() else "Connect Gmail",
                 auth_url,
                 use_container_width=True,
             )
-
         except Exception as exc:
             st.error(f"Could not start Google login: {exc}")
+
     with b:
         st.markdown("""
         **Google login**
