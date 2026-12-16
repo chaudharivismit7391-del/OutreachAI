@@ -1,3 +1,4 @@
+
 import json
 import re
 import uuid
@@ -247,7 +248,7 @@ with st.expander("⚙️ One-time setup & Gmail connection", expanded=False):
         "CC recipients (comma separated)",
         value=core.setting(
             "default_cc",
-            "atul.ahire@testriq.com, sana.dhamaskar@testriq.com"
+            
         )
     )
 
@@ -258,7 +259,7 @@ with st.expander("⚙️ One-time setup & Gmail connection", expanded=False):
     )
 
     profile = st.file_uploader(
-        "Testriq company profile PDF (attached to every new draft)",
+        "Company profile PDF (attached to every new draft)",
         type=["pdf"],
         key="profile_pdf"
     )
@@ -506,7 +507,7 @@ st.markdown("## 2. Research companies & create Gmail drafts")
 st.write(
     "Each prospect is researched individually. "
     "The AI uses company-specific findings to write a distinct email. "
-    "Your saved Testriq PDF profile is attached to each draft."
+    "Your saved Company PDF profile is attached to each draft."
 )
 
 provider_now = core.setting("provider", "gemini")
@@ -603,7 +604,7 @@ else:
                 for p in shared_attachments
             ):
                 st.warning(
-                    "No Testriq PDF profile is saved. "
+                    "No Company PDF profile is saved. "
                     "Drafts will be created without that attachment."
                 )
 
