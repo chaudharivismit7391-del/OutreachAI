@@ -315,23 +315,107 @@ Return ONLY JSON: {{ "subject": "...", "body": "..." }}"""
         raise ValueError("AI response did not contain subject and body.")
     return data["subject"].strip(), data["body"].strip()
 
+GMAIL_SCOPES = [
+    "https://www.googleapis.com/auth/gmail.modify",
+    "https://www.googleapis.com/auth/gmail.send",
+]
+
+
+def _google_oauth_config():
+    import streamlit as st
+
+    client_id = st.secrets.get("GOOGLE_CLIENT_ID", "")
+    client_secret = st.secrets.get("GOOGLE_CLIENT_SECRET", "")
+    redirect_uri = st.secrets.get(
+        "GOOGLE_REDIRECT_URI", "https://outreach-aipro.streamlit.app/"
+    )
+    if not client_id or not client_secret:
+        raise RuntimeError(
+            "Google OAuth credentials are missing. Add GOOGLE_CLIENT_ID and "
+            "GOOGLE_CLIENT_SECRET in Streamlit app Settings → Secrets."
+        )
+    return {
+        "web": {
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+            "token_uri": "https://oauth2.googleapis.com/token",
+            "redirect_uris": [redirect_uri],
+        }
+    }, redirect_uri
+
+
+def gmail_login_url():
+    """Create the Google consent URL for the hosted Streamlit app."""
+    import streamlit as st
+    from google_auth_oauthlib.flow import Flow
+
+    client_config, redirect_uri = _google_oauth_config()
+    flow = Flow.from_client_config(client_config, scopes=GMAIL_SCOPES)
+    flow.redirect_uri = redirect_uri
+    auth_url, state = flow.authorization_url(
+        access_type="offline",
+        include_granted_scopes="true",
+        prompt="consent",
+    )
+    # Store state in the app database because Google's redirect reloads the page
+    # and may create a fresh Streamlit WebSocket session.
+    save_setting("gmail_oauth_state", state)
+    return auth_url
+
+
+def complete_gmail_login(code, returned_state):
+    """Exchange Google's callback code and keep credentials in this app session."""
+    import streamlit as st
+    from google_auth_oauthlib.flow import Flow
+
+    expected_state = setting("gmail_oauth_state", "")
+    if not expected_state or returned_state != expected_state:
+        raise RuntimeError(
+            "Google login session expired or state did not match. Click Connect Gmail and try again."
+        )
+
+    client_config, redirect_uri = _google_oauth_config()
+    flow = Flow.from_client_config(
+        client_config, scopes=GMAIL_SCOPES, state=expected_state
+    )
+    flow.redirect_uri = redirect_uri
+    flow.fetch_token(code=code)
+    creds = flow.credentials
+    save_setting("gmail_credentials_json", creds.to_json())
+    save_setting("gmail_oauth_state", "")
+
+    address = gmail_profile()
+    save_setting("connected_gmail", address)
+    return address
+
+
+def gmail_is_connected():
+    return bool(setting("gmail_credentials_json", ""))
+
+
 def gmail_service():
+    import streamlit as st
     from google.oauth2.credentials import Credentials
-    from google_auth_oauthlib.flow import InstalledAppFlow
     from google.auth.transport.requests import Request
     from googleapiclient.discovery import build
-    scopes = ["https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.send"]
-    token, client_file = ROOT / "token.json", ROOT / "credentials.json"
-    creds = Credentials.from_authorized_user_file(str(token), scopes) if token.exists() else None
-    if creds and creds.expired and creds.refresh_token:
+
+    credentials_json = setting("gmail_credentials_json", "")
+    if not credentials_json:
+        raise RuntimeError(
+            "Gmail is not connected in this browser session. Click Connect Gmail first."
+        )
+
+    creds = Credentials.from_authorized_user_info(
+        json.loads(credentials_json), GMAIL_SCOPES
+    )
+    if creds.expired and creds.refresh_token:
         creds.refresh(Request())
-    if not creds or not creds.valid:
-        if not client_file.exists():
-            raise FileNotFoundError("Add Google OAuth Desktop credentials.json beside app.py first.")
-        flow = InstalledAppFlow.from_client_secrets_file(str(client_file), scopes)
-        creds = flow.run_local_server(port=0)
-        token.write_text(creds.to_json(), encoding="utf-8")
+        save_setting("gmail_credentials_json", creds.to_json())
+    if not creds.valid:
+        raise RuntimeError("Your Gmail login has expired. Please connect Gmail again.")
     return build("gmail", "v1", credentials=creds, cache_discovery=False)
+
 
 def gmail_profile():
     return gmail_service().users().getProfile(userId="me").execute().get("emailAddress", "")
