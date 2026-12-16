@@ -317,15 +317,17 @@ with st.expander("⚙️ One-time setup & Gmail connection", expanded=False):
             st.info("Gmail is not connected in this browser session.")
 
         if st.button("Connect Gmail", use_container_width=True):
-            try:
-                auth_url = core.gmail_login_url()
-                components.html(
-                    f"<script>window.top.location.href = {json.dumps(auth_url)};</script>",
-                    height=0,
-                )
-            except Exception as exc:
-                st.error(str(exc))
+                   try:
+            auth_url = core.gmail_login_url()
 
+            st.link_button(
+                "Reconnect Gmail" if core.gmail_is_connected() else "Connect Gmail",
+                auth_url,
+                use_container_width=True,
+            )
+
+        except Exception as exc:
+            st.error(f"Could not start Google login: {exc}")
     with b:
         st.markdown("""
         **Google login**
